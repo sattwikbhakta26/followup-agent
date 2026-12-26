@@ -45,17 +45,17 @@ def seed_from_csv(force_reset: bool = False) -> dict[str, int]:
 
     with db_session() as conn:
         if force_reset:
-            conn.executescript(
-                """
-                DELETE FROM invoice_messages;
-                DELETE FROM outbox_sends;
-                DELETE FROM activity_log;
-                DELETE FROM human_precedents;
-                DELETE FROM messages;
-                DELETE FROM invoices;
-                DELETE FROM customers;
-                """
-            )
+            for table in (
+                "invoice_messages",
+                "outbox_sends",
+                "activity_log",
+                "human_precedents",
+                "idempotency_keys",
+                "messages",
+                "invoices",
+                "customers",
+            ):
+                conn.execute(f"DELETE FROM {table}")
 
         with csv_path.open("r", encoding="utf-8-sig", newline="") as f:
             reader = csv.DictReader(f)
