@@ -41,11 +41,19 @@ GEMINI_EMBEDDING_MODEL=gemini-embedding-001
 ```
 
 ### 2. Start Backend (FastAPI + SQLite)
+**Windows (PowerShell):**
 ```powershell
 cd backend
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\uvicorn.exe app.main:app --reload --host 127.0.0.1 --port 8000 --timeout-graceful-shutdown 2
+```
+**macOS / Linux:**
+```bash
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/uvicorn app.main:app --reload --host 127.0.0.1 --port 8000 --timeout-graceful-shutdown 2
 ```
 On first boot, the backend automatically initializes SQLite (WAL mode) and seeds the 20 customers and 43 overdue invoices from `invoices.csv`.
 
@@ -59,11 +67,11 @@ npm run dev
 Open **http://localhost:5173/**.
 
 ### 4. Run Automated Tests
-```powershell
+```bash
 # Backend (43 unit + E2E lifecycle tests)
 cd backend
-$env:PYTHONPATH="."
-.\.venv\Scripts\pytest.exe -v
+# Windows PowerShell: $env:PYTHONPATH="."; .\.venv\Scripts\pytest.exe -v
+PYTHONPATH=. .venv/bin/pytest -v
 
 # Frontend TypeScript + production bundle check
 cd frontend
