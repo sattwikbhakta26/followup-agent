@@ -232,8 +232,9 @@ def _build_llm_prompt(
 
     hist_lines = []
     for m in recent_messages[:8]:
+        inv_tag = f" [Invoices: {m['invoice_nos']}]" if m.get("invoice_nos") else ""
         hist_lines.append(
-            f"- [{m['direction'].upper()} {m['created_at'][:10]}] Subject: {m['subject']} | Body: {m['body'][:240]}"
+            f"- [{m['direction'].upper()} {m['created_at'][:10]}]{inv_tag} Subject: {m['subject']} | Body: {m['body'][:240]}"
         )
 
     precedent_block = ""
@@ -610,26 +611,41 @@ def process_inbound_email_sync(payload: InboundEmailPayload) -> dict[str, Any]:
             match_note,
             mentioned_invs,
         )
-        open_invoices = [
-            dict(r)
-            for r in conn.execute(
-                """
+        if mentioned_invs:
+            placeholders = ",".join("?" for _ in mentioned_invs)
+            inv_query = f"""
                 SELECT * FROM invoices
                 WHERE customer_id = ?
+                  AND (status NOT IN ('paid', 'closed') OR UPPER(invoice_no) IN ({placeholders}))
                 ORDER BY invoice_no ASC
-                """,
-                (customer_id,),
-            ).fetchall()
+            """
+            inv_params: tuple[Any, ...] = (customer_id, *(m.upper() for m in mentioned_invs))
+        else:
+            inv_query = """
+                SELECT * FROM invoices
+                WHERE customer_id = ?
+                  AND status NOT IN ('paid', 'closed')
+                ORDER BY invoice_no ASC
+            """
+            inv_params = (customer_id,)
+
+        open_invoices = [
+            dict(r)
+            for r in conn.execute(inv_query, inv_params).fetchall()
         ]
         recent_messages = [
             dict(r)
             for r in conn.execute(
                 """
-                SELECT direction, subject, body, created_at
-                FROM messages
-                WHERE customer_id = ?
-                ORDER BY id DESC
-                LIMIT 10
+                SELECT m.direction, m.subject, m.body, m.created_at,
+                       GROUP_CONCAT(i.invoice_no, ', ') AS invoice_nos
+                FROM messages m
+                LEFT JOIN invoice_messages im ON im.message_id = m.id
+                LEFT JOIN invoices i ON i.id = im.invoice_id
+                WHERE m.customer_id = ?
+                GROUP BY m.id
+                ORDER BY m.id DESC
+                LIMIT 8
                 """,
                 (customer_id,),
             ).fetchall()

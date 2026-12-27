@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { api, InvoiceDetail, ReplyIntent } from "../api";
 
 interface Props {
@@ -29,6 +29,15 @@ export const InvoiceSidebar: React.FC<Props> = ({
   const [promisedDate, setPromisedDate] = useState("");
   const [promisedAmount, setPromisedAmount] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const invoiceId = detail?.invoice?.id;
+  useEffect(() => {
+    setNote("");
+    setPartialAmt("");
+    setPromisedDate("");
+    setPromisedAmount("");
+    setOverrideIntent("promise_to_pay");
+  }, [invoiceId]);
 
   if (!detail && !loading) return null;
 
